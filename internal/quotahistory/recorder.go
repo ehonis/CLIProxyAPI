@@ -23,8 +23,9 @@ import (
 )
 
 const (
-	ProviderClaude = "claude"
-	ProviderCodex  = "codex"
+	ProviderClaude      = "claude"
+	ProviderCodex       = "codex"
+	ProviderAntigravity = "antigravity"
 
 	SourcePassive = "passive"
 	SourceActive  = "active"

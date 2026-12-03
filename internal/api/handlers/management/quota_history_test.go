@@ -112,6 +112,45 @@ func TestQuotaHistoryPostThenGet(t *testing.T) {
 	}
 }
 
+func TestQuotaHistoryPostAntigravity(t *testing.T) {
+	t.Setenv("MANAGEMENT_PASSWORD", "")
+	manager := coreauth.NewManager(nil, nil, nil)
+	auth := &coreauth.Auth{ID: "qh-antigravity", FileName: "qh-antigravity.json", Provider: "antigravity"}
+	index := auth.EnsureIndex()
+	if _, err := manager.Register(context.Background(), auth); err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	h := NewHandlerWithoutConfigFilePath(&config.Config{AuthDir: t.TempDir()}, manager)
+	recorder := quotahistory.New(filepath.Join(t.TempDir(), quotahistory.FileName), manager.List)
+	h.SetQuotaHistory(recorder)
+
+	body := `{"auth_index":"` + index + `","provider":"antigravity","windows":{"five_hour":{"used":44.7,"reset_at":1790500000,"window_minutes":300},"seven_day":{"used":11.8,"reset_at":1791000000,"window_minutes":10080}}}`
+	rec := callQuotaHistory(h, http.MethodPost, "/v8/management/quota/history", body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("post status = %d, body %s", rec.Code, rec.Body.String())
+	}
+
+	rec = callQuotaHistory(h, http.MethodGet, "/v8/management/quota/history?hours=1", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get status = %d, body %s", rec.Code, rec.Body.String())
+	}
+	var payload struct {
+		Samples []quotahistory.Sample `json:"samples"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(payload.Samples) != 1 {
+		t.Fatalf("samples = %+v", payload.Samples)
+	}
+	s := payload.Samples[0]
+	if s.AuthIndex != index || s.Provider != "antigravity" || s.Source != "active" ||
+		s.Windows["five_hour"].Used != 44.7 || s.Windows["five_hour"].ResetAt != 1790500000000 ||
+		s.Windows["seven_day"].Used != 11.8 || s.Windows["seven_day"].ResetAt != 1791000000000 {
+		t.Fatalf("unexpected sample %+v", s)
+	}
+}
+
 func TestGetQuotaHistoryEmptyAndUnavailable(t *testing.T) {
 	h, _ := newQuotaHistoryHandler(t)
 	rec := callQuotaHistory(h, http.MethodGet, "/v8/management/quota/history", "")

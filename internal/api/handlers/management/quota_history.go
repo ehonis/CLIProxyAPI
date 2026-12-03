@@ -99,8 +99,8 @@ func (h *Handler) PostQuotaHistory(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "auth_index is required"})
 		return
 	}
-	if provider != quotahistory.ProviderClaude && provider != quotahistory.ProviderCodex {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "provider must be claude or codex"})
+	if provider != quotahistory.ProviderClaude && provider != quotahistory.ProviderCodex && provider != quotahistory.ProviderAntigravity {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "provider must be claude, codex, or antigravity"})
 		return
 	}
 	if len(req.Windows) == 0 || len(req.Windows) > maxQuotaHistoryWindows {
